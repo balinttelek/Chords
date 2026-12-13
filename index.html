@@ -285,6 +285,10 @@ html{background:var(--bg)}
 /* setlist as one grouped card: hairline rows, quiet numbers, the key chip tells set-only keys (filled) from the song's own (outlined) */
 .list.grouped{grid-template-columns:minmax(0,1fr);gap:0;background:var(--surface);border-radius:16px}
 .grouped .srow{border-radius:0}
+.srow.blk .sfront{min-height:52px;background:color-mix(in srgb,var(--accent) 9%,var(--surface));gap:10px;padding-left:16px}
+.blkic{color:var(--accent);display:grid;place-items:center;flex:none}
+.blkin{flex:1;min-width:0;border:0;background:none;outline:none;font:700 16px var(--body);color:var(--accent);padding:12px 0;letter-spacing:.01em}
+.peek .pl.brk{color:var(--sacc)}
 .grouped .srow:first-child,.grouped .srow:first-child .sfront{border-radius:16px 16px 0 0}
 .grouped .sfront{border-radius:0;min-height:64px;padding:8px 2px 8px 16px}
 .grouped .srow+.srow .sfront{box-shadow:inset 0 1px 0 var(--line)}
@@ -382,7 +386,7 @@ html{background:var(--bg)}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const KEYS=["C","C#","Db","D","Eb","E","F","F#","Gb","G","Ab","A","A#","H"];
-const ico={link:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>',
+const ico={mic:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',link:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>',
   share:'<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   cal:'<svg viewBox="0 0 14 14" aria-hidden="true"><rect x="1.5" y="2.5" width="11" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M1.5 6h11M4.5 1v3M9.5 1v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
   back:'<svg width="11" height="19" viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -782,20 +786,26 @@ function vEdit(){
   (ui.coverPick?vCoverPick():'')+(d.id&&songs.has(d.id)?'<div class="card">'+(ui.confirmDel?'<div class="confirm"><span>Biztosan törlöd?</span><button class="yes" data-act="dodelsong">Törlés</button><button class="link" data-act="nodel">Mégse</button></div>':'<button class="danger" data-act="askdel">Dal törlése</button>')+'</div>':"")+
   '</div>';
 }
+/* blocks are non-song items in a setlist, like the sermon between two sets; they live in songIds as "blk-…" with their label in set.blocks */
+const isBlk=x=>typeof x==="string"&&x.startsWith("blk-");
+const itemOk=(s,x)=>songs.has(x)||(isBlk(x)&&!!(s.blocks&&s.blocks[x]));
 function vSet(){
   const s=setlists.get(ui.id); if(!s){ui.view="home";return vHome()}
-  const ids=(s.songIds||[]).filter(id=>songs.has(id));
+  const all=(s.songIds||[]).filter(id=>itemOk(s,id)), ids=all.filter(id=>songs.has(id));
   const J=s.joins||{}, jn=i=>!!J[ids[i]]&&i+1<ids.length;
-  const rows=ids.map((id,i)=>{const g=songs.get(id);
+  let si=-1;
+  const rows=all.map((id,fi)=>{
+    if(isBlk(id)) return '<div class="srow blk" data-i="'+fi+'"><div class="sbg">'+ico.trash+' Kivétel</div><div class="sfront"><span class="blkic" aria-hidden="true">'+ico.mic+'</span><input class="blkin" data-blk="'+id+'" value="'+esc(s.blocks[id].label||"")+'" placeholder="Prédika" autocomplete="off" aria-label="Blokk neve"><span class="grip" aria-hidden="true">'+ico.grip+'</span></div></div>';
+    const i=++si, g=songs.get(id);
     const lead=coverEl(g), over=s.keys&&s.keys[id]&&s.keys[id]!==g.key&&g.key;
     const meta=over?'<div class="t2 orig">eredeti: '+esc(g.key)+'</div>':(songMeta(g)?'<div class="t2">'+esc(songMeta(g))+'</div>':"");
     const jm=jn(i)?'<div class="t2 jn">'+ico.link+' összefűzve a következővel</div>':'';
-    return '<div class="srow'+(jn(i)?" ja":"")+(i>0&&jn(i-1)?" jb":"")+'" data-i="'+i+'"><div class="sbg">'+ico.trash+' Kivétel</div><div class="sfront" data-act="playfrom" data-i="'+i+'">'+lead+'<div class="main"><div class="t1">'+esc(g.title)+'</div>'+meta+jm+'</div>'+setTile(s,g)+'<span class="grip" aria-hidden="true">'+ico.grip+'</span></div></div>'}).join("");
+    return '<div class="srow'+(jn(i)?" ja":"")+(i>0&&jn(i-1)?" jb":"")+'" data-i="'+fi+'"><div class="sbg">'+ico.trash+' Kivétel</div><div class="sfront" data-act="playfrom" data-i="'+i+'">'+lead+'<div class="main"><div class="t1">'+esc(g.title)+'</div>'+meta+jm+'</div>'+setTile(s,g)+'<span class="grip" aria-hidden="true">'+ico.grip+'</span></div></div>'}).join("");
   return '<div class="wrap"><div class="top"><button class="link" data-act="home">'+ico.back+' Setlistek</button></div>'+
   '<label class="eyebrow dateline">'+ico.cal+'<span id="s-dl">'+esc(dateLine(s,ids.length))+'</span><input class="datein" id="s-date" type="date" value="'+esc(s.date||"")+'" aria-label="Dátum"></label>'+
   '<input class="titlein" id="s-name" value="'+esc(s.name)+'" placeholder="Setlist neve" autocomplete="off">'+
   (ui.planMsg&&ui.planMsg.id===s.id?'<div class="ocrmsg'+(ui.planMsg.err?" bad":"")+'" style="margin-bottom:12px">'+esc(ui.planMsg.msg)+'</div>':'')+
-  '<div class="list'+(rows?' grouped':'')+'">'+(rows?rows+'<button class="addrow" data-act="picker">'+ico.plus.replace('width="24" height="24"','width="18" height="18"')+' Dal hozzáadása</button>':emptyState("set"))+'</div>'+
+  '<div class="list'+(rows?' grouped':'')+'">'+(rows?rows+'<button class="addrow" data-act="picker">'+ico.plus.replace('width="24" height="24"','width="18" height="18"')+' Dal hozzáadása</button><button class="addrow" data-act="addblk">'+ico.mic+' Prédika vagy más blokk</button>':emptyState("set"))+'</div>'+
   '<label class="planbtn" for="s-img">'+ico.image+' Dallista képernyőképből</label><input id="s-img" type="file" accept="image/*" multiple hidden>'+
 
   '<button class="archbtn" data-act="togglearch">'+(isArch(s)?'Visszaállítás a setlistek közé':'Archiválás')+'</button>'+
@@ -868,14 +878,14 @@ function vStage(){
   '<button class="sbtn skey" data-act="stagekey" aria-label="Hangnem váltása">'+esc(jb?(shownKey||"–")+" · "+(shownKey2||"–"):(shownKey||"Key"))+'</button><button class="sbtn" data-act="letters" aria-label="Számok vagy betűk">'+(prefs.letters?"123":"ABC")+'</button><button class="sbtn" data-act="light" aria-label="Világos vagy sötét">'+(prefs.light?"☾":"☀")+'</button></div>'+
   '<div class="st-area" id="stArea"><div class="st-card'+enter+'" id="stCard">'+pageChart(st.i,"stChart")+'</div>'+backCard(-1)+backCard(1)+'<div class="st-zone l" data-act="prev"></div><div class="st-zone r" data-act="next"></div>'+
   (!String(s.body||"").trim()&&!jb?'<button class="st-add" data-act="stageedit" data-id="'+id+'">'+ico.plus.replace('width="24" height="24"','width="18" height="18"')+' Kotta hozzáadása</button>':'')+'</div>'+
-  '<div class="st-bot"><button class="sbtn slib" data-act="stagelib">'+ico.search+' Dalok</button>'+(next?peekHTML(st.list[ni],nextKey):'<span class="nx">'+(st.list.length>1?"Vége":"")+'</span>')+'</div>'+(ui.stageKey?vStageKey(kid,ks,kOf(kid),jb?[id,jb]:null):"")+(ui.stageLib?vStageLib():"")+'</div>';
+  '<div class="st-bot"><button class="sbtn slib" data-act="stagelib">'+ico.search+' Dalok</button>'+(next?peekHTML(st.list[ni],nextKey,st.breaks&&st.breaks[st.list[ni-1]]):'<span class="nx">'+(st.list.length>1?"Vége":"")+'</span>')+'</div>'+(ui.stageKey?vStageKey(kid,ks,kOf(kid),jb?[id,jb]:null):"")+(ui.stageLib?vStageLib():"")+'</div>';
 }
 /* the next song's key and its first line, so a segue needs no page turn */
-function peekHTML(nid,nk){
+function peekHTML(nid,nk,brk){
   const g=songs.get(nid)||{title:"?",body:""}, st=ui.stage, sec=parse(g.body).find(x=>x.rows.length), row=sec&&sec.rows[0];
   const to=st.keys&&st.keys[nid]&&st.keys[nid]!==g.key?st.keys[nid]:"";
   const cells=row?row.slice(0,8).map(t=>{const c=cell(t,g.key,prefs.letters,to);return '<span class="pt'+(c.cls?" "+c.cls:"")+'">'+c.html+'</span>'}).join(""):"";
-  return '<button class="peek" data-act="next">'+coverEl(g,"pk")+'<span class="pc"><span class="ph"><span class="pl">Következő</span><b>'+esc(g.title)+'</b>'+(nk?'<i>'+esc(nk)+'</i>':'')+'</span>'+
+  return '<button class="peek" data-act="next">'+coverEl(g,"pk")+'<span class="pc"><span class="ph"><span class="pl'+(brk?" brk":"")+'">'+(brk?esc(brk)+" után":"Következő")+'</span><b>'+esc(g.title)+'</b>'+(nk?'<i>'+esc(nk)+'</i>':'')+'</span>'+
     '<span class="pr">'+(cells?(sec.label?'<em>'+esc(sec.label)+'</em>':'')+cells:'')+'</span></span></button>';
 }
 function vStageLib(){
@@ -981,6 +991,8 @@ document.addEventListener("pointercancel",endCard);
 /* light the tapped key at once, then close the sheet a beat later so the choice is seen */
 function markKey(b){const g=b.closest(".kgrid");if(g)g.querySelectorAll(".kopt.on").forEach(x=>x.classList.remove("on"));b.classList.add("on")}
 let keyClosing=0;function closeKeySoon(){clearTimeout(keyClosing);keyClosing=setTimeout(()=>history.back(),180)}
+function setBreaks(set){const all=(set.songIds||[]).filter(x=>itemOk(set,x)),out={};let last=null;
+  for(const x of all){if(isBlk(x)){if(last)out[last]=(set.blocks[x].label||"Prédika")}else last=x}return out}
 function startStage(list,i,keys,setId,joins){$("#toast").hidden=true;ui.stage={list,i,keys:{...(keys||{})},base:{...(keys||{})},joins:joins||{},setId:setId||null,from:{view:ui.view,id:ui.id,fa:!!ui.fromArch}};
   if(i>0&&joinedAt(ui.stage,i-1)) ui.stage.i=i-1;ui.view="stage";render();settleStage();lockScreen()}
 /* on entry iOS still shifts the layout for a few frames (safe-area insets, fonts); keep the chart hidden until the area stops changing so it appears once, at its final size */
@@ -1059,7 +1071,8 @@ document.addEventListener("click",e=>{
     case "dodelsong": del("songs",ui.draft.id); ui.tab="songs"; ignorePop=true; history.go(-2); goHome(); toast("Dal törölve"); break;
     case "dodelset": del("setlists",ui.id); ignorePop=true; history.back(); goHome(); toast("Setlist törölve"); break;
     case "toggleedit": ui.editSet=!ui.editSet; ui.confirmDel=false; render(); break;
-    case "mv": case "rm": {const ids=(set.songIds||[]).filter(x=>songs.has(x));
+    case "addblk": {const bid=newId("blk-").replace(/^blk--?/,"blk-"); put("setlists",set.id,{...set,blocks:{...(set.blocks||{}),[bid]:{label:"Prédika"}},songIds:[...(set.songIds||[]).filter(x=>itemOk(set,x)),bid],updatedAt:Date.now()}); render(); toast("Húzd a helyére a fogantyúval")} break;
+    case "mv": case "rm": {const ids=(set.songIds||[]).filter(x=>itemOk(set,x));
       if(a==="rm") ids.splice(i,1); else {const j=i+(+b.dataset.d);[ids[i],ids[j]]=[ids[j],ids[i]]}
       put("setlists",set.id,{...set,songIds:ids,updatedAt:Date.now()});render()} break;
     case "picker": push(); ui.picker=true; ui.pq=""; render(); break;
@@ -1071,12 +1084,12 @@ document.addEventListener("click",e=>{
     case "pickkey": {const g=songs.get(ui.keyFor),keys={...(set.keys||{})};
       if(!g||b.dataset.v===g.key) delete keys[ui.keyFor]; else keys[ui.keyFor]=b.dataset.v;
       markKey(b); put("setlists",set.id,{...set,keys,updatedAt:Date.now()}); closeKeySoon()} break;
-    case "pick": {const ids=[...(set.songIds||[])].filter(x=>songs.has(x));const k=ids.indexOf(id);
+    case "pick": {const ids=[...(set.songIds||[])].filter(x=>itemOk(set,x));const k=ids.indexOf(id);
       if(k>=0) ids.splice(k,1); else ids.push(id);
       put("setlists",set.id,{...set,songIds:ids,updatedAt:Date.now()});
       $("#pickList").innerHTML=pickList(setlists.get(set.id));
       {const q=$("#pq"); if(q&&q.value){q.focus();q.setSelectionRange(0,q.value.length)}}} break;
-    case "playfrom": if(set){push();startStage((set.songIds||[]).filter(x=>songs.has(x)),i,set.keys||{},set.id,set.joins||{})} break;
+    case "playfrom": if(set){push();startStage((set.songIds||[]).filter(x=>songs.has(x)),i,set.keys||{},set.id,set.joins||{});ui.stage.breaks=setBreaks(set)} break;
     case "playsong": push(); startStage([ui.id],0); break;
     case "exitstage": stageExit=true; history.back(); break;
     case "stagekey": push(); ui.stageKey=true; ui.stageKeyFor=null; render(); break;
@@ -1085,7 +1098,7 @@ document.addEventListener("click",e=>{
     case "libpick": {const st=ui.stage; if(!st)break; let k=st.list.indexOf(id);
       if(k<0){k=pageNext(st,st.i); st.list.splice(k,0,id);
         const sl=st.setId&&setlists.get(st.setId);
-        if(sl){const ids=(sl.songIds||[]).filter(x=>songs.has(x)), cur=st.list[k-1], at=ids.indexOf(cur); ids.splice(at<0?ids.length:at+1,0,id); put("setlists",sl.id,{...sl,songIds:ids,updatedAt:Date.now()})}}
+        if(sl){const ids=(sl.songIds||[]).filter(x=>itemOk(sl,x)), cur=st.list[k-1], at=ids.indexOf(cur); ids.splice(at<0?ids.length:at+1,0,id); put("setlists",sl.id,{...sl,songIds:ids,updatedAt:Date.now()})}}
       st.i=k; st.enter=1; history.back()} break;
     case "stagepick": {const st=ui.stage; if(!st)break; const sid=ui.stageKeyFor||st.list[st.i], s=songs.get(sid), v=b.dataset.v;
       ui.stagePick=v; markKey(b); const base=stageBase(st,sid), sub=$("#skSub"); if(sub) sub.innerHTML=stageSub(base,base!==(s&&s.key),v)} break;
@@ -1115,6 +1128,7 @@ document.addEventListener("input",e=>{
 document.addEventListener("change",e=>{
   const t=e.target, s=ui.view==="set"&&setlists.get(ui.id); if(!s) return;
   if(t.id==="s-name") put("setlists",s.id,{...s,name:t.value.trim()||"Névtelen setlist",updatedAt:Date.now()});
+  if(t.classList&&t.classList.contains("blkin")){const b=t.dataset.blk;if(s&&s.blocks&&s.blocks[b])put("setlists",s.id,{...s,blocks:{...s.blocks,[b]:{...s.blocks[b],label:t.value.trim()||"Prédika"}},updatedAt:Date.now()});return}
   if(t.id==="s-date"){put("setlists",s.id,{...s,date:t.value,updatedAt:Date.now()});const l=$("#s-dl");if(l)l.textContent=dateLine({...s,date:t.value},(s.songIds||[]).filter(x=>songs.has(x)).length)}
 });
 document.addEventListener("keydown",e=>{
@@ -1419,15 +1433,16 @@ async function planFromImages(files,setId){
     let items=[];for(const f of files) items=items.concat(await scanPlanImage(f));
     await planWorker.terminate();planWorker=null;
     const set=setlists.get(setId); if(!set) return;
-    const ids=(set.songIds||[]).filter(x=>songs.has(x)), keys={...(set.keys||{})}, added=[], made=[];
+    const ids=(set.songIds||[]).filter(x=>itemOk(set,x)), keys={...(set.keys||{})}, added=[], made=[], blocks={...(set.blocks||{})};
     for(const it of items){
       let g=matchSong(it.title);
-      if(!g){ if(!it.key) continue; /* no key badge and no known song: a sermon, announcements, a heading */
+      if(!g&&!it.key&&/pr[eé]dik|igehirdet|sermon|message/i.test(it.title)){ if(!ids.some(x=>isBlk(x)&&/pr[eé]dik/i.test((blocks[x]||{}).label||""))){const bid=newId("blk-").replace(/^blk--?/,"blk-");blocks[bid]={label:"Prédika"};ids.push(bid)} continue }
+      if(!g){ if(!it.key) continue; /* no key badge and no known song: announcements, a heading */
         const nid=newId("s"); put("songs",nid,{title:it.title,artist:"",key:it.key,bpm:"",notes:"",body:"",updatedAt:Date.now()}); g=songs.get(nid); made.push(it.title) }
       if(!ids.includes(g.id)){ids.push(g.id);added.push(g.title)}
       if(it.key){ if(it.key===g.key) delete keys[g.id]; else keys[g.id]=it.key }
     }
-    put("setlists",setId,{...set,songIds:ids,keys,updatedAt:Date.now()});
+    put("setlists",setId,{...set,songIds:ids,keys,blocks,updatedAt:Date.now()});
     ui.planMsg=added.length?{id:setId,msg:added.length+" dal került a setlistbe"+(made.length?", ebből "+made.length+" új, még kotta nélkül ("+made.join(", ")+")":"")+". Nézd át a sorrendet és a hangnemeket."}
       :{id:setId,msg:"Nem találtam dalt a képen. Olyan kép kell, amin a dalok címe soronként olvasható, például a Planning Center „Order” nézete vagy egy üzenet a dallistával.",err:1};
     render(); setTimeout(fillCovers,1500);
@@ -1438,7 +1453,7 @@ document.addEventListener("change",e=>{if(e.target.id==="s-img"&&e.target.files.
 
 /* ---------- setlist gestures: swipe right to remove, drag the grip (or long-press) to reorder ---------- */
 let gest=null, suppressClick=false;
-const setIds=()=>{const s=setlists.get(ui.id);return s?(s.songIds||[]).filter(x=>songs.has(x)):[]};
+const setIds=()=>{const s=setlists.get(ui.id);return s?(s.songIds||[]).filter(x=>itemOk(s,x)):[]};
 function saveOrder(ids){const s=setlists.get(ui.id);if(s)put("setlists",s.id,{...s,songIds:ids,updatedAt:Date.now()})}
 function quiet(){suppressClick=true;setTimeout(()=>suppressClick=false,400)}
 function startDrag(){
@@ -1468,7 +1483,7 @@ function dragLoop(){
 }
 document.addEventListener("pointerdown",e=>{
   if(ui.view!=="set"||ui.picker||ui.keyFor||e.clientX<24||(e.button&&e.button>0)) return;
-  const row=e.target.closest(".srow"); if(!row) return;
+  const row=e.target.closest(".srow"); if(!row||e.target.closest("input")) return;
   gest={row,front:row.querySelector(".sfront"),i:+row.dataset.i,x0:e.clientX,y0:e.clientY,mode:null,id:e.pointerId,dx:0};
   /* the grip sits where a thumb scrolls, so even there a row lifts only after the finger rests on it for a moment;
      moving first means scrolling, and the hold is cancelled */
@@ -1496,7 +1511,7 @@ function endGesture(e,cancel){
     if(!cancel&&g.dx>g.row.offsetWidth*.35){
       g.front.style.transition="transform .18s ease-out";g.front.style.transform="translateX(-110%)";
       setTimeout(()=>{const ids=setIds(),prev=ids.slice(),[gone]=ids.splice(g.i,1);saveOrder(ids);render();
-        const s=songs.get(gone);toast((s?s.title:"Dal")+" kivéve",{label:"Visszavonás",fn:()=>{saveOrder(prev);render()}})},170);
+        const s=songs.get(gone), st=setlists.get(ui.id);toast((s?s.title:isBlk(gone)?((st&&st.blocks&&st.blocks[gone]||{}).label||"Blokk"):"Dal")+" kivéve",{label:"Visszavonás",fn:()=>{saveOrder(prev);render()}})},170);
     }else{
       g.front.style.transition="transform .2s ease-out";g.front.style.transform="";g.row.classList.remove("swiping","armed");
       setTimeout(()=>{g.front.style.transition=""},220);
